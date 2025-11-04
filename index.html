@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Fast Food Orders Dashboard</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #fff5f5; color: #333; padding: 2rem; }
+    h1 { color: #ff2e2e; }
+    ul { list-style: none; padding: 0; }
+    li { background: #fff; border: 1px solid #ff2e2e; padding: 1rem; margin-bottom: 1rem; border-radius: 8px; }
+  </style>
+</head>
+<body>
+
+  <h1>Orders Dashboard</h1>
+  <ul id="ordersList"></ul>
+
+  <audio id="notifSound" src="popo.mp3" preload="auto"></audio>
+
+  <script type="module">
+    import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js/+esm";
+
+    const supabaseUrl = "https://jfdckkslpogvymdhufre.supabase.co"; // your URL
+    const supabaseKey = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpmZGNra3NscG9ndnltZGh1ZnJlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjIyNTg2NzUsImV4cCI6MjA3NzgzNDY3NX0.MjjT7gTA1_tBPZPm9HBSRw6Myg66Cl2li5HXCa7A7Xs"; // your anon key
+    const supabase = createClient(supabaseUrl, supabaseKey);
+
+    const ordersList = document.getElementById("ordersList");
+    const sound = document.getElementById("notifSound");
+
+    // Fetch existing orders
+    async function loadOrders() {
+      const { data, error } = await supabase.from("orders").select("*").order("id", { ascending: true });
+      if (error) console.error(error);
+      else data.forEach(addOrderToList);
+    }
+
+    function addOrderToList(order) {
+      const li = document.createElement("li");
+      li.textContent = `#${order.id} - ${order.chip} - R${order.price} - Phone: ${order.phone}`;
+      ordersList.appendChild(li);
+    }
+
+    // Real-time subscription
+    supabase
+      .channel('orders_channel')
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'orders' }, payload => {
+        console.log('New order:', payload.new);
+        addOrderToList(payload.new);
+        sound.play();
+      })
+      .subscribe();
+
+    loadOrders();
+  </script>
+
+</body>
+</html>
